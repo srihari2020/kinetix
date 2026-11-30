@@ -41,9 +41,13 @@ jobs:
 
       - name: Install dependencies
         working-directory: pc-server
-        run: pip install -r requirements.txt
-        env:
-          VGAMEPAD_SKIP_VIGEMBUS_INSTALL: "true"
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path "$env:TEMP\vg" | Out-Null
+          pip download --no-deps vgamepad==0.1.0 -d "$env:TEMP\vg"
+          python -c "import os, pathlib, tarfile; d = pathlib.Path(os.environ['TEMP']) / 'vg'; tar = next(d.glob('vgamepad-*.tar.gz')); tarfile.open(tar).extractall(d); sp = d / 'vgamepad-0.1.0' / 'setup.py'; sp.write_text(sp.read_text().replace('if not vigem_installed:', 'if False:'))"
+          pip install "$env:TEMP\vg\vgamepad-0.1.0"
+          pip install -r requirements.txt
 
       - name: Build EXE with PyInstaller
         working-directory: pc-server
