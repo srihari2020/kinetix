@@ -65,8 +65,9 @@ jobs:
         run: |
           python -m pip install --upgrade pip setuptools wheel
           New-Item -ItemType Directory -Force -Path "$env:TEMP\vg" | Out-Null
-          pip download --no-deps vgamepad==0.1.0 -d "$env:TEMP\vg"
-          python -c "import os, pathlib, tarfile; d = pathlib.Path(os.environ['TEMP']) / 'vg'; tar = next(d.glob('vgamepad-*.tar.gz')); tarfile.open(tar).extractall(d); sp = d / 'vgamepad-0.1.0' / 'setup.py'; sp.write_text(sp.read_text().replace('if not vigem_installed:', 'if False:'))"
+          $vgUrl = ((Invoke-RestMethod "https://pypi.org/pypi/vgamepad/0.1.0/json").urls | Where-Object { $_.packagetype -eq "sdist" } | Select-Object -First 1).url
+          Invoke-WebRequest -Uri $vgUrl -OutFile "$env:TEMP\vg\vgamepad-0.1.0.tar.gz"
+          python -c "import os, pathlib, tarfile; d = pathlib.Path(os.environ['TEMP']) / 'vg'; tarfile.open(d / 'vgamepad-0.1.0.tar.gz').extractall(d); sp = d / 'vgamepad-0.1.0' / 'setup.py'; sp.write_text(sp.read_text().replace('if not vigem_installed:', 'if False:'))"
           pip install "$env:TEMP\vg\vgamepad-0.1.0"
           pip install -r pc-server/requirements.txt pyinstaller
 
