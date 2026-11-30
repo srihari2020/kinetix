@@ -6,12 +6,13 @@ import android.util.Log
 import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.InetAddress
+import java.net.SocketException
+import java.net.SocketTimeoutException
 
 /**
- * Discovers Kinetix servers on the LAN by listening for UDP broadcasts.
+ * Discovers Kinetix servers on the offline LAN or Mobile Hotspot via UDP broadcasts.
  *
- * The PC server broadcasts `KINETIX_SERVER:<ip>:<ws_port>:<udp_port>`
- * on port 5742 every 2 seconds.
+ * The PC server broadcasts `KINETIX_SERVER:<ip>:<ws_port>:<udp_port>` on port 5742.
  */
 class ServerDiscovery(
     private val context: Context,
@@ -21,7 +22,7 @@ class ServerDiscovery(
         private const val TAG = "ServerDiscovery"
         private const val DISCOVERY_PORT = 5742
         private const val BUFFER_SIZE = 256
-        private const val TIMEOUT_MS = 5000
+        private const val TIMEOUT_MS = 2000
     }
 
     data class ServerInfo(
@@ -40,39 +41,46 @@ class ServerDiscovery(
     @Volatile
     private var scanning = false
     private var thread: Thread? = null
+    @Volatile
+    private var activeSocket: DatagramSocket? = null
 
     fun startScan() {
         if (scanning) return
         scanning = true
-        thread = Thread({
-            scan()
-        }, "server-discovery").also { it.isDaemon = true; it.start() }
+        thread = Thread({ scan() }, "server-discovery").apply {
+            isDaemon = true
+            start()
+        }
     }
 
     fun stopScan() {
         scanning = false
+        try { activeSocket?.close() } catch (_: Exception) {}
+        activeSocket = null
         thread?.interrupt()
         thread = null
     }
 
     private fun scan() {
         var socket: DatagramSocket? = null
-        // Acquire multicast lock to receive broadcasts on Wi-Fi
         val wifiMgr = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
-        val lock = wifiMgr?.createMulticastLock("kinetix_discovery")
-        lock?.setReferenceCounted(true)
-        lock?.acquire()
+        val lock = wifiMgr?.createMulticastLock("kinetix_discovery")?.apply {
+            setReferenceCounted(true)
+            try { acquire() } catch (_: Exception) {}
+        }
 
         try {
-            socket = DatagramSocket(DISCOVERY_PORT, InetAddress.getByName("0.0.0.0"))
-            socket.broadcast = true
-            socket.soTimeout = TIMEOUT_MS
-            socket.reuseAddress = true
+            socket = DatagramSocket(DISCOVERY_PORT, InetAddress.getByName("0.0.0.0")).apply {
+                broadcast = true
+                soTimeout = TIMEOUT_MS
+                reuseAddress = true
+            }
+            activeSocket = socket
 
-            Log.i(TAG, "Listening for server broadcasts on port $DISCOVERY_PORT")
+            Log.i(TAG, "Listening for offline LAN/Hotspot broadcasts on port $DISCOVERY_PORT")
 
             val seen = mutableSetOf<String>()
-            val deadline = System.currentTimeMillis() + 8000  // scan for 8 seconds
+            val deadline = System.currentTimeMillis() + 8000L
 
             while (scanning && System.currentTimeMillis() < deadline) {
                 try {
@@ -80,9 +88,7 @@ class ServerDiscovery(
                     val packet = DatagramPacket(buf, buf.size)
                     socket.receive(packet)
 
-                    val message = String(packet.data, 0, packet.length).trim()
-                    Log.d(TAG, "Received: $message from ${packet.address.hostAddress}")
-
+                    val message = String(packet.data, 0, packet.length, Charsets.UTF_8).trim()
                     if (message.startsWith("KINETIX_SERVER:")) {
                         val parts = message.removePrefix("KINETIX_SERVER:").split(":")
                         if (parts.size >= 3) {
@@ -92,21 +98,25 @@ class ServerDiscovery(
 
                             if (ip !in seen) {
                                 seen.add(ip)
-                                val server = ServerInfo(ip, wsPort, udpPort)
-                                listener.onServerFound(server)
+                                listener.onServerFound(ServerInfo(ip, wsPort, udpPort))
                             }
                         }
                     }
-                } catch (e: java.net.SocketTimeoutException) {
-                    // Normal timeout, continue scanning
+                } catch (_: SocketTimeoutException) {
+                    // Continue until scan deadline
+                } catch (e: SocketException) {
+                    if (scanning) throw e else break
                 }
             }
         } catch (e: Exception) {
-            Log.e(TAG, "Discovery error: ${e.message}")
-            listener.onDiscoveryError(e.message ?: "Unknown error")
+            if (scanning) {
+                Log.e(TAG, "Discovery error: ${e.message}")
+                listener.onDiscoveryError(e.message ?: "Unknown error")
+            }
         } finally {
-            socket?.close()
-            lock?.release()
+            try { socket?.close() } catch (_: Exception) {}
+            activeSocket = null
+            try { if (lock?.isHeld == true) lock.release() } catch (_: Exception) {}
             scanning = false
             listener.onDiscoveryFinished()
         }

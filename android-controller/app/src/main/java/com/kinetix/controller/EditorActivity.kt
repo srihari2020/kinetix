@@ -70,9 +70,11 @@ class EditorActivity : AppCompatActivity() {
         registerComponent("rb", findViewById(R.id.editor_rb))
         registerComponent("center", findViewById(R.id.editor_center))
 
-        // Setup bumper labels
+        // Setup bumper & trigger labels
         (components["lb"]!!.view as? BumperView)?.label = "LB"
         (components["rb"]!!.view as? BumperView)?.label = "RB"
+        (components["lt"]!!.view as? TriggerView)?.label = "LT"
+        (components["rt"]!!.view as? TriggerView)?.label = "RT"
 
         // ── Add handle overlay on top ──
         editorRoot.addView(handleOverlay, FrameLayout.LayoutParams(

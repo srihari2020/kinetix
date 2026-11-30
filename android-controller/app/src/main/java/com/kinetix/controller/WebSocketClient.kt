@@ -3,17 +3,12 @@ package com.kinetix.controller.v2
 import android.util.Log
 import com.google.gson.Gson
 import okhttp3.*
+import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
 
 /**
- * WebSocket client for the Kinetix control channel.
- *
- * Handles:
- * - Device registration and player slot assignment
- * - Receiving rumble events from the PC server
- * - Settings synchronisation
- * - JSON-fallback input (when UDP is unavailable)
- * - Auto-reconnect with exponential backoff
+ * Lightweight WebSocket client for offline LAN pairing and fallback control.
  */
 class WebSocketClient(
     private val serverUrl: String,
@@ -22,6 +17,11 @@ class WebSocketClient(
     companion object {
         private const val TAG = "WebSocketClient"
         private const val CLOSE_NORMAL = 1000
+        private val sharedClient = OkHttpClient.Builder()
+            .connectTimeout(3, TimeUnit.SECONDS)
+            .readTimeout(0, TimeUnit.MILLISECONDS)
+            .pingInterval(5, TimeUnit.SECONDS)
+            .build()
     }
 
     interface ConnectionListener {
@@ -30,45 +30,38 @@ class WebSocketClient(
         fun onError(error: String)
     }
 
-    // ── State ────────────────────────────────────────────────────────
-
     private val gson = Gson()
-    private val client = OkHttpClient.Builder()
-        .readTimeout(0, TimeUnit.MILLISECONDS)
-        .pingInterval(5, TimeUnit.SECONDS)
-        .build()
+    private val scheduler = Executors.newSingleThreadScheduledExecutor()
+    private var reconnectTask: ScheduledFuture<*>? = null
 
     private var ws: WebSocket? = null
     @Volatile private var connected = false
-    @Volatile private var shouldReconnect = true
+    @Volatile private var shouldReconnect = false
     private var backoffMs = 1000L
 
-    /** Callback for incoming messages from the server. */
     var onMessage: ((String) -> Unit)? = null
-
-    // ── Public API ───────────────────────────────────────────────────
 
     fun connect() {
         shouldReconnect = true
         backoffMs = 1000L
+        reconnectTask?.cancel(false)
         openSocket()
     }
 
     fun disconnect() {
         shouldReconnect = false
+        reconnectTask?.cancel(false)
+        reconnectTask = null
         ws?.close(CLOSE_NORMAL, "User disconnected")
         ws = null
         connected = false
     }
 
-    /** Send a [ControllerState] as JSON (fallback path). */
     fun sendState(state: ControllerState) {
         if (!connected) return
-        val json = gson.toJson(state)
-        ws?.send(json)
+        ws?.send(gson.toJson(state))
     }
 
-    /** Send a raw JSON string (for registration, settings, etc.). */
     fun sendRaw(json: String) {
         if (!connected) return
         ws?.send(json)
@@ -76,14 +69,17 @@ class WebSocketClient(
 
     val isConnected: Boolean get() = connected
 
-    // ── Internal ─────────────────────────────────────────────────────
-
     private fun openSocket() {
+        if (!shouldReconnect) return
         Log.i(TAG, "Attempting connection to $serverUrl")
         val request = Request.Builder().url(serverUrl).build()
-        ws = client.newWebSocket(request, object : WebSocketListener() {
+        ws = sharedClient.newWebSocket(request, object : WebSocketListener() {
 
             override fun onOpen(webSocket: WebSocket, response: Response) {
+                if (!shouldReconnect) {
+                    webSocket.close(CLOSE_NORMAL, null)
+                    return
+                }
                 Log.i(TAG, "Connected to $serverUrl")
                 connected = true
                 backoffMs = 1000L
@@ -91,13 +87,13 @@ class WebSocketClient(
             }
 
             override fun onMessage(webSocket: WebSocket, text: String) {
-                Log.d(TAG, "Received: $text")
                 onMessage?.invoke(text)
             }
 
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
-                Log.e(TAG, "Connection failed: ${t.message}")
                 connected = false
+                if (!shouldReconnect) return
+                Log.e(TAG, "Connection failed: ${t.message}")
                 listener.onError(t.message ?: "Unknown error")
                 scheduleReconnect()
             }
@@ -107,8 +103,9 @@ class WebSocketClient(
             }
 
             override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
-                Log.i(TAG, "Connection closed: $reason")
                 connected = false
+                if (!shouldReconnect) return
+                Log.i(TAG, "Connection closed: $reason")
                 listener.onDisconnected(reason)
                 scheduleReconnect()
             }
@@ -117,11 +114,12 @@ class WebSocketClient(
 
     private fun scheduleReconnect() {
         if (!shouldReconnect) return
-        Log.i(TAG, "Reconnecting in ${backoffMs}ms …")
-        Thread {
-            Thread.sleep(backoffMs)
-            backoffMs = (backoffMs * 2).coerceAtMost(10_000L)
+        val delay = backoffMs
+        backoffMs = (backoffMs * 2).coerceAtMost(8_000L)
+        Log.i(TAG, "Reconnecting in ${delay}ms …")
+        reconnectTask?.cancel(false)
+        reconnectTask = scheduler.schedule({
             if (shouldReconnect) openSocket()
-        }.start()
+        }, delay, TimeUnit.MILLISECONDS)
     }
 }

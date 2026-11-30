@@ -1,12 +1,13 @@
 """
-tray_icon.py – Enhanced system tray icon for Kinetix PC Server v2.0.
+tray_icon.py – System tray icon for Kinetix PC Server v2.1.
 
 Menu items:
-  • Server IP (notification)
+  • Server IPv4 addresses (notification)
   • Connected Devices (submenu)
+  • Debug D-Pad Logging (toggle)
   • Start With Windows (toggle)
   • Restart Server
-  • Exit
+  • Quit
 """
 
 from __future__ import annotations
@@ -45,16 +46,10 @@ def _create_icon_image(size: int = 64) -> Image.Image:
     return img
 
 
-# ------------------------------------------------------------------ #
-#  Autostart helpers                                                  #
-# ------------------------------------------------------------------ #
-
-
 def _is_autostart_enabled() -> bool:
     try:
-        key = winreg.OpenKey(winreg.HKEY_CURRENT_USER, _AUTOSTART_KEY, 0, winreg.KEY_READ)
-        winreg.QueryValueEx(key, _AUTOSTART_VALUE)
-        winreg.CloseKey(key)
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, _AUTOSTART_KEY, 0, winreg.KEY_READ) as key:
+            winreg.QueryValueEx(key, _AUTOSTART_VALUE)
         return True
     except FileNotFoundError:
         return False
@@ -64,60 +59,63 @@ def _is_autostart_enabled() -> bool:
 
 def _set_autostart(enable: bool) -> None:
     try:
-        key = winreg.OpenKey(winreg.HKEY_CURRENT_USER, _AUTOSTART_KEY, 0, winreg.KEY_SET_VALUE)
-        if enable:
-            exe = sys.executable if not getattr(sys, "frozen", False) else sys.argv[0]
-            winreg.SetValueEx(key, _AUTOSTART_VALUE, 0, winreg.REG_SZ, f'"{exe}"')
-            log.info("Autostart enabled: %s", exe)
-        else:
-            try:
-                winreg.DeleteValue(key, _AUTOSTART_VALUE)
-            except FileNotFoundError:
-                pass
-            log.info("Autostart disabled")
-        winreg.CloseKey(key)
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, _AUTOSTART_KEY, 0, winreg.KEY_SET_VALUE) as key:
+            if enable:
+                exe = sys.executable if not getattr(sys, "frozen", False) else sys.argv[0]
+                winreg.SetValueEx(key, _AUTOSTART_VALUE, 0, winreg.REG_SZ, f'"{exe}"')
+                log.info("Autostart enabled: %s", exe)
+            else:
+                try:
+                    winreg.DeleteValue(key, _AUTOSTART_VALUE)
+                except FileNotFoundError:
+                    pass
+                log.info("Autostart disabled")
     except Exception as exc:
         log.warning("Failed to set autostart: %s", exc)
 
 
-# ------------------------------------------------------------------ #
-#  TrayIcon                                                           #
-# ------------------------------------------------------------------ #
-
-
 class TrayIcon:
-    """System tray icon with enhanced menu."""
+    """System tray icon with offline pairing info and D-pad debug toggle."""
 
     def __init__(
         self,
         ip_address: str,
+        all_ips: Optional[List[str]] = None,
         ws_port: int = 8765,
         udp_port: int = 5743,
         on_quit: Optional[Callable[[], None]] = None,
         on_restart: Optional[Callable[[], None]] = None,
         get_devices: Optional[Callable[[], list]] = None,
+        is_dpad_debug: Optional[Callable[[], bool]] = None,
+        on_toggle_dpad_debug: Optional[Callable[[], None]] = None,
     ) -> None:
         self.ip_address = ip_address
+        self.all_ips = all_ips or [ip_address]
         self.ws_port = ws_port
         self.udp_port = udp_port
         self._on_quit = on_quit or (lambda: None)
         self._on_restart = on_restart
         self._get_devices = get_devices or (lambda: [])
+        self._is_dpad_debug = is_dpad_debug or (lambda: False)
+        self._on_toggle_dpad_debug = on_toggle_dpad_debug
         self._icon: Optional[pystray.Icon] = None
 
-    # ── Public API ────────────────────────────────────────────────────
-
     def run(self) -> None:
-        """Block the calling thread to run the tray icon message loop."""
         menu = pystray.Menu(
             Item(
-                f"Kinetix v2.0  ·  {self.ip_address}",
+                f"Kinetix v2.1  ·  {self.ip_address}",
                 None,
                 enabled=False,
             ),
             pystray.Menu.SEPARATOR,
             Item("Show Server IP", self._show_ip),
             Item("Connected Devices", pystray.Menu(self._build_devices_menu)),
+            Item(
+                "Debug D-Pad Logging",
+                self._toggle_dpad_debug,
+                checked=lambda item: self._is_dpad_debug(),
+                visible=self._on_toggle_dpad_debug is not None,
+            ),
             pystray.Menu.SEPARATOR,
             Item(
                 "Start With Windows",
@@ -136,7 +134,7 @@ class TrayIcon:
         self._icon = pystray.Icon(
             name="KinetixServer",
             icon=_create_icon_image(),
-            title=f"Kinetix Server – {self.ip_address}:{self.ws_port}",
+            title=f"Kinetix Server – {self.ip_address} (UDP {self.udp_port})",
             menu=menu,
         )
         self._icon.run()
@@ -150,18 +148,16 @@ class TrayIcon:
         if self._icon is not None:
             self._icon.stop()
 
-    # ── Menu callbacks ────────────────────────────────────────────────
-
     def _show_ip(self, icon, item):
         if self._icon is not None:
+            ip_list = ", ".join(self.all_ips)
             self._icon.notify(
-                f"WebSocket: ws://{self.ip_address}:{self.ws_port}\n"
-                f"UDP Input: {self.ip_address}:{self.udp_port}",
-                title="Kinetix Server",
+                f"Local IPv4: {ip_list}\n"
+                f"UDP Input/Rumble: {self.udp_port} | WS: {self.ws_port}",
+                title="Kinetix Offline Server",
             )
 
     def _build_devices_menu(self) -> list:
-        """Dynamically build the devices submenu."""
         devices = self._get_devices()
         if not devices:
             return [Item("No devices connected", None, enabled=False)]
@@ -171,6 +167,10 @@ class TrayIcon:
             label = f"Player {dev.player_index + 1} – {dev.device_name} ({hz})"
             items.append(Item(label, None, enabled=False))
         return items
+
+    def _toggle_dpad_debug(self, icon, item):
+        if self._on_toggle_dpad_debug:
+            self._on_toggle_dpad_debug()
 
     def _toggle_autostart(self, icon, item):
         _set_autostart(not _is_autostart_enabled())

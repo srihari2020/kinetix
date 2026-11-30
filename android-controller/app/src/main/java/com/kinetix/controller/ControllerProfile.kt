@@ -1,16 +1,11 @@
 package com.kinetix.controller.v2
 
 import android.content.Context
-import android.content.SharedPreferences
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 
 /**
  * Controller profile data class and persistence.
- *
- * Stores button layout positions, sensitivity settings, and feature
- * toggles.  Profiles are named (e.g. "Default", "FPS Mode", "Driving")
- * and persisted in SharedPreferences as JSON.
  */
 data class ControllerProfile(
     val name: String = "Default",
@@ -18,7 +13,7 @@ data class ControllerProfile(
     val gyroSensitivity: Float = 3.0f,
     val vibrationEnabled: Boolean = true,
     val vibrationIntensity: Float = 1.0f,
-    val sendRateHz: Int = 120,
+    val sendRateHz: Int = 240,
     val layoutJson: String = ""
 ) {
     companion object {
@@ -28,20 +23,19 @@ data class ControllerProfile(
 
         private val gson = Gson()
 
-        /** Built-in profiles. */
         val DEFAULTS = listOf(
-            ControllerProfile(name = "Default"),
+            ControllerProfile(name = "Default", sendRateHz = 240),
             ControllerProfile(
                 name = "FPS Mode",
                 gyroEnabled = true,
                 gyroSensitivity = 4.0f,
-                sendRateHz = 120
+                sendRateHz = 240
             ),
             ControllerProfile(
                 name = "Driving Mode",
                 gyroEnabled = false,
                 vibrationIntensity = 0.7f,
-                sendRateHz = 60
+                sendRateHz = 120
             )
         )
 
@@ -51,7 +45,8 @@ data class ControllerProfile(
             if (json != null) {
                 try {
                     val type = object : TypeToken<MutableList<ControllerProfile>>() {}.type
-                    return gson.fromJson(json, type)
+                    val parsed: MutableList<ControllerProfile>? = gson.fromJson(json, type)
+                    if (!parsed.isNullOrEmpty()) return parsed
                 } catch (_: Exception) {}
             }
             return DEFAULTS.toMutableList()
@@ -72,6 +67,17 @@ data class ControllerProfile(
         fun setActive(ctx: Context, name: String) {
             val prefs = ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             prefs.edit().putString(KEY_ACTIVE, name).apply()
+        }
+
+        fun updateActive(ctx: Context, updater: (ControllerProfile) -> ControllerProfile): ControllerProfile {
+            val profiles = loadAll(ctx)
+            val activeName = getActive(ctx).name
+            val idx = profiles.indexOfFirst { it.name == activeName }.coerceAtLeast(0)
+            val updated = updater(profiles[idx])
+            profiles[idx] = updated
+            saveAll(ctx, profiles)
+            setActive(ctx, updated.name)
+            return updated
         }
     }
 }

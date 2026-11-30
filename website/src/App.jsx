@@ -1,13 +1,15 @@
 import React, { useEffect, useRef } from 'react';
 import anime from 'animejs';
-import { FaWindows, FaAndroid, FaGithub, FaWifi, FaBolt, FaGamepad, FaPaintBrush } from 'react-icons/fa';
+import { FaWindows, FaAndroid, FaGithub, FaBolt, FaGamepad, FaPaintBrush, FaCheckCircle } from 'react-icons/fa';
 import './index.css';
+
+const ANDROID_DOWNLOAD_URL = 'https://github.com/srihari2020/kinetix/releases/latest/download/Kinetix-Android.apk';
+const WINDOWS_DOWNLOAD_URL = 'https://github.com/srihari2020/kinetix/releases/latest/download/Kinetix-Windows.zip';
 
 export default function App() {
   const svgRef = useRef(null);
 
   useEffect(() => {
-    // Float animation for the hero visualizer
     anime({
       targets: '.svg-float',
       translateY: ['-15px', '15px'],
@@ -17,7 +19,6 @@ export default function App() {
       duration: 2000
     });
 
-    // Sub-elements pulse
     anime({
       targets: '.visualizer-glow',
       opacity: [0.3, 0.8],
@@ -33,9 +34,10 @@ export default function App() {
     <>
       <nav>
         <div className="container nav-content">
-          <div className="logo text-gradient">KINETIX</div>
+          <div className="logo text-gradient">KINETIX <span className="version-pill">v2.0.0</span></div>
           <div className="nav-links">
             <a href="#features">Features</a>
+            <a href="#changelog">What&apos;s New</a>
             <a href="#download">Download</a>
             <a href="https://github.com/srihari2020/kinetix" target="_blank" rel="noreferrer">GitHub</a>
           </div>
@@ -49,14 +51,15 @@ export default function App() {
           <div className="container hero-grid">
 
             <div className="hero-content">
+              <div className="release-tag">Release v2.0.0 · 100% Offline LAN &amp; Hotspot</div>
               <h1><span className="text-gradient">Ultimate</span> Virtual Controller</h1>
-              <p>Transform your Android device into a low-latency, fully customizable PC gamepad over Wi-Fi.</p>
+              <p>Transform your Android device into a 240Hz ultra-low-latency PC Xbox 360 gamepad over local Wi-Fi or direct Mobile Hotspot.</p>
               <div className="hero-actions">
-                <a href="#download" className="btn-neon">
-                  <FaWindows size={20} /> Get Control Center
+                <a href={WINDOWS_DOWNLOAD_URL} target="_blank" rel="noreferrer" className="btn-neon">
+                  <FaWindows size={20} /> Download Windows (v2.0.0)
                 </a>
-                <a href="#download" className="btn-outline">
-                  <FaAndroid size={20} /> Get Android App
+                <a href={ANDROID_DOWNLOAD_URL} target="_blank" rel="noreferrer" className="btn-outline">
+                  <FaAndroid size={20} /> Download Android APK
                 </a>
               </div>
             </div>
@@ -75,7 +78,6 @@ export default function App() {
                 <path d="M 150 50 L 650 50 C 750 50 800 150 800 250 C 800 450 650 450 600 350 L 500 250 L 300 250 L 200 350 C 150 450 0 450 0 250 C 0 150 50 50 150 50 Z"
                   fill="rgba(255,255,255,0.03)" stroke="rgba(255,255,255,0.1)" strokeWidth="2" style={{ backdropFilter: 'blur(10px)' }} />
 
-                {/* Visual accents */}
                 <circle cx="200" cy="180" r="45" fill="var(--accent-neon)" className="visualizer-glow" filter="url(#glow)" />
                 <circle cx="600" cy="280" r="45" fill="var(--accent-neon)" className="visualizer-glow" filter="url(#glow)" />
 
@@ -103,22 +105,41 @@ export default function App() {
 
               <div className="glass-panel feature-card">
                 <FaBolt className="feature-icon" />
-                <h3>120Hz Polling</h3>
-                <p>Bare-metal UDP streaming ensures hyper-fast input delivery indistinguishable from a wired gamepad.</p>
+                <h3>240Hz Offline UDP</h3>
+                <p>Binary UDP packets with 1-byte sequence checking and zero internet dependencies deliver ~4.16ms input sync over LAN or Mobile Hotspot.</p>
               </div>
 
               <div className="glass-panel feature-card">
                 <FaPaintBrush className="feature-icon" />
-                <h3>Layout Designer</h3>
-                <p>Fully customize your controller on your phone. Drag, resize, add or remove buttons to fit your playstyle.</p>
+                <h3>Console Landscape UI</h3>
+                <p>Immersive matte-dark landscape layout with 8-way multi-touch D-pad, live latency HUD, quick settings, and custom drag-and-resize editor.</p>
               </div>
 
               <div className="glass-panel feature-card">
                 <FaGamepad className="feature-icon" />
-                <h3>Native ViGEm Support</h3>
-                <p>Your PC recognizes Kinetix seamlessly as a native Xbox 360 controller. Compatible with 100% of modern games.</p>
+                <h3>ViGEmBus Rumble</h3>
+                <p>Native Xbox 360 emulation with real-time dual-motor force feedback streamed over UDP directly to Android haptics.</p>
               </div>
 
+            </div>
+          </div>
+        </section>
+
+        {/* CHANGELOG */}
+        <section id="changelog" className="features-section changelog-section">
+          <div className="container">
+            <h2 className="section-title">What&apos;s New in v2.0.0</h2>
+            <div className="glass-panel changelog-card">
+              <div className="changelog-header">
+                <span className="version-pill">v2.0.0</span>
+                <span className="changelog-subtitle">Ultra-Low-Latency Offline Release</span>
+              </div>
+              <ul className="changelog-list">
+                <li><FaCheckCircle className="changelog-icon" /> <strong>240Hz Offline UDP:</strong> Raw 17-byte binary UDP packets with sequence checks, non-blocking Python receiver, and zero internet requirement.</li>
+                <li><FaCheckCircle className="changelog-icon" /> <strong>8-Way D-Pad Fix:</strong> Multi-touch Android D-pad with zero dead-zone gaps and explicit XInput press/release bitmask handling.</li>
+                <li><FaCheckCircle className="changelog-icon" /> <strong>ViGEmBus Rumble:</strong> Real-time large/small motor force-feedback callbacks streamed via UDP to Android VibratorManager haptics.</li>
+                <li><FaCheckCircle className="changelog-icon" /> <strong>New Landscape UI:</strong> Sleek dark-mode controller layout, live RTT latency &amp; polling-rate HUD, and quick settings overlay.</li>
+              </ul>
             </div>
           </div>
         </section>
@@ -126,21 +147,21 @@ export default function App() {
         {/* DOWNLOAD */}
         <section id="download" className="features-section" style={{ background: 'rgba(255,255,255,0.02)' }}>
           <div className="container" style={{ textAlign: 'center' }}>
-            <h2 className="section-title">Start Playing</h2>
+            <h2 className="section-title">Start Playing <span className="version-pill" style={{ verticalAlign: 'middle' }}>v2.0.0</span></h2>
             <div style={{ display: 'flex', gap: '2rem', justifyContent: 'center', flexWrap: 'wrap' }}>
 
               <div className="glass-panel" style={{ flex: '1', minWidth: '300px', maxWidth: '400px' }}>
                 <FaWindows size={48} style={{ marginBottom: '1.5rem', opacity: 0.8 }} />
-                <h3 style={{ marginBottom: '1rem' }}>PC Server</h3>
-                <p style={{ color: 'var(--text-muted)', marginBottom: '2rem' }}>All-in-one Electron dashboard and ViGEmBus backend.</p>
-                <a href="https://github.com/srihari2020/kinetix/releases/download/v1.5.0/kinetix-setup.exe" target="_blank" rel="noreferrer" className="btn-neon" style={{ width: '100%', justifyContent: 'center' }}>Download .EXE</a>
+                <h3 style={{ marginBottom: '1rem' }}>Windows Server (v2.0.0)</h3>
+                <p style={{ color: 'var(--text-muted)', marginBottom: '2rem' }}>Standalone Windows server executable with ViGEmBus 240Hz UDP and offline LAN/Hotspot pairing.</p>
+                <a href={WINDOWS_DOWNLOAD_URL} target="_blank" rel="noreferrer" className="btn-neon" style={{ width: '100%', justifyContent: 'center' }}>Download Kinetix-Windows.zip</a>
               </div>
 
               <div className="glass-panel" style={{ flex: '1', minWidth: '300px', maxWidth: '400px' }}>
                 <FaAndroid size={48} style={{ marginBottom: '1.5rem', opacity: 0.8 }} />
-                <h3 style={{ marginBottom: '1rem' }}>Android App</h3>
-                <p style={{ color: 'var(--text-muted)', marginBottom: '2rem' }}>The ultra-responsive controller client for your phone.</p>
-                <a href="https://github.com/srihari2020/kinetix/releases/download/v1.5.0/kinetix.apk" target="_blank" rel="noreferrer" className="btn-outline" style={{ width: '100%', justifyContent: 'center' }}>Download .APK</a>
+                <h3 style={{ marginBottom: '1rem' }}>Android App (v2.0.0)</h3>
+                <p style={{ color: 'var(--text-muted)', marginBottom: '2rem' }}>Immersive 240Hz controller client with 8-way D-pad, live HUD, and ViGEm rumble haptics.</p>
+                <a href={ANDROID_DOWNLOAD_URL} target="_blank" rel="noreferrer" className="btn-outline" style={{ width: '100%', justifyContent: 'center' }}>Download Kinetix-Android.apk</a>
               </div>
 
             </div>
@@ -150,7 +171,7 @@ export default function App() {
       </main>
 
       <footer style={{ padding: '3rem 0', textAlign: 'center', color: 'var(--text-muted)', borderTop: '1px solid var(--glass-border)' }}>
-        <p>Open Source Project. Designed and built with Kinetix.</p>
+        <p>Kinetix v2.0.0 · Open Source Virtual Controller</p>
         <a href="https://github.com/srihari2020/kinetix" style={{ color: 'var(--text-main)', marginTop: '1rem', display: 'inline-block' }}><FaGithub size={24} /></a>
       </footer>
     </>

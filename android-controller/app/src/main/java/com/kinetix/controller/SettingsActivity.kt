@@ -1,26 +1,21 @@
 package com.kinetix.controller.v2
 
-import com.kinetix.controller.v2.R
+import android.content.Intent
 import android.os.Bundle
 import android.view.View
 import android.widget.*
 import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.widget.SwitchCompat
 
 /**
  * Settings screen for controller configuration.
- *
- * Allows the user to:
- *  - Toggle gyroscope aiming + adjust sensitivity
- *  - Toggle vibration feedback + adjust intensity
- *  - Set update rate (60 / 120 Hz)
- *  - Manage profiles
  */
 class SettingsActivity : AppCompatActivity() {
 
-    private lateinit var gyroSwitch: Switch
+    private lateinit var gyroSwitch: SwitchCompat
     private lateinit var gyroSensitivity: SeekBar
     private lateinit var gyroLabel: TextView
-    private lateinit var vibrationSwitch: Switch
+    private lateinit var vibrationSwitch: SwitchCompat
     private lateinit var vibrationIntensity: SeekBar
     private lateinit var vibrationLabel: TextView
     private lateinit var rateSpinner: Spinner
@@ -29,12 +24,12 @@ class SettingsActivity : AppCompatActivity() {
 
     private var profiles = mutableListOf<ControllerProfile>()
     private var activeIndex = 0
+    private val rateOptions = listOf(60, 120, 240)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_settings)
 
-        // Bind views
         gyroSwitch = findViewById(R.id.gyro_switch)
         gyroSensitivity = findViewById(R.id.gyro_sensitivity)
         gyroLabel = findViewById(R.id.gyro_sensitivity_label)
@@ -45,7 +40,6 @@ class SettingsActivity : AppCompatActivity() {
         profileSpinner = findViewById(R.id.profile_spinner)
         saveBtn = findViewById(R.id.save_btn)
 
-        // Load profiles
         profiles = ControllerProfile.loadAll(this)
         val activeName = ControllerProfile.getActive(this).name
         activeIndex = profiles.indexOfFirst { it.name == activeName }.coerceAtLeast(0)
@@ -54,22 +48,19 @@ class SettingsActivity : AppCompatActivity() {
         setupRateSpinner()
         loadProfile(profiles[activeIndex])
 
-        // Listeners
         gyroSensitivity.setOnSeekBarChangeListener(seekBarChanged { progress ->
             gyroLabel.text = "Sensitivity: ${(progress + 1) / 10f}"
         })
         vibrationIntensity.setOnSeekBarChangeListener(seekBarChanged { progress ->
-            vibrationLabel.text = "Intensity: ${progress}%"
+            vibrationLabel.text = "Intensity: $progress%"
         })
 
         saveBtn.setOnClickListener { saveCurrentProfile() }
 
-        val editLayoutBtn = findViewById<Button>(R.id.edit_layout_btn)
-        editLayoutBtn?.setOnClickListener {
-            Toast.makeText(this, "Long-press anywhere on the Controller screen to Edit Layout!", Toast.LENGTH_LONG).show()
+        findViewById<Button>(R.id.edit_layout_btn)?.setOnClickListener {
+            startActivity(Intent(this, EditorActivity::class.java))
         }
 
-        // Back button in toolbar
         findViewById<View>(R.id.back_btn)?.setOnClickListener { finish() }
     }
 
@@ -90,7 +81,7 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     private fun setupRateSpinner() {
-        val rates = listOf("60 Hz", "120 Hz")
+        val rates = listOf("60 Hz", "120 Hz", "240 Hz")
         val adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, rates)
         adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
         rateSpinner.adapter = adapter
@@ -103,21 +94,27 @@ class SettingsActivity : AppCompatActivity() {
         vibrationSwitch.isChecked = p.vibrationEnabled
         vibrationIntensity.progress = (p.vibrationIntensity * 100).toInt().coerceIn(0, 100)
         vibrationLabel.text = "Intensity: ${(p.vibrationIntensity * 100).toInt()}%"
-        rateSpinner.setSelection(if (p.sendRateHz >= 120) 1 else 0)
+        val rateIdx = when {
+            p.sendRateHz >= 240 -> 2
+            p.sendRateHz >= 120 -> 1
+            else -> 0
+        }
+        rateSpinner.setSelection(rateIdx)
     }
 
     private fun saveCurrentProfile() {
+        val selectedHz = rateOptions.getOrElse(rateSpinner.selectedItemPosition) { 240 }
         val p = profiles[activeIndex].copy(
             gyroEnabled = gyroSwitch.isChecked,
             gyroSensitivity = (gyroSensitivity.progress + 1) / 10f,
             vibrationEnabled = vibrationSwitch.isChecked,
             vibrationIntensity = vibrationIntensity.progress / 100f,
-            sendRateHz = if (rateSpinner.selectedItemPosition == 1) 120 else 60
+            sendRateHz = selectedHz
         )
         profiles[activeIndex] = p
         ControllerProfile.saveAll(this, profiles)
         ControllerProfile.setActive(this, p.name)
-        Toast.makeText(this, "Profile '${p.name}' saved", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, "Profile '${p.name}' saved ($selectedHz Hz)", Toast.LENGTH_SHORT).show()
         finish()
     }
 

@@ -1,122 +1,99 @@
-# ──────────────────────────────────────────────────────────────────────
-#  Kinetix – Release (GitHub Actions)
-#  Triggers on version tags like v1.0.0
-#  Builds both APK + EXE and attaches them to the GitHub Release.
-# ──────────────────────────────────────────────────────────────────────
 name: Release
 
 on:
   push:
     tags:
-      - "v*.*.*"
+      - "v*"
+  workflow_dispatch:
 
 permissions:
   contents: write
 
 jobs:
-  # ── Build Android APK ──────────────────────────────────────────────
   build-android:
     name: Build Android APK
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout repository
+        uses: actions/checkout@v7
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           java-version: "17"
           distribution: "temurin"
 
-      - name: Cache Gradle
+      - name: Cache Gradle packages
         uses: actions/cache@v4
         with:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: gradle-${{ hashFiles('android-controller/**/*.gradle*') }}
+          key: gradle-release-${{ hashFiles('android-controller/**/*.gradle*', 'android-controller/**/gradle-wrapper.properties') }}
+          restore-keys: gradle-release-
 
-      - name: Build release APK
+      - name: Build Android Debug APK
         working-directory: android-controller
         run: |
           chmod +x gradlew
-          ./gradlew assembleRelease --no-daemon || ./gradlew assembleDebug --no-daemon
+          ./gradlew assembleDebug --no-daemon
 
-      - name: Upload APK
+      - name: Rename APK
+        run: cp android-controller/app/build/outputs/apk/debug/app-debug.apk Kinetix-Android.apk
+
+      - name: Upload Android APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: android-apk
-          path: android-controller/app/build/outputs/apk/*/app-*.apk
+          name: Kinetix-Android
+          path: Kinetix-Android.apk
 
-  # ── Build Windows EXE ──────────────────────────────────────────────
   build-windows:
-    name: Build Windows EXE
+    name: Build Windows Desktop App
     runs-on: windows-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout repository
+        uses: actions/checkout@v7
 
-      - name: Set up Python 3.11
-        uses: actions/setup-python@v5
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v7
         with:
-          python-version: "3.11"
-
-      - name: Upgrade pip tooling
-        run: |
-          python -m pip install --upgrade pip setuptools wheel
-
-      - name: Install vgamepad wheel first
-        working-directory: pc-server
-        run: pip install vgamepad==0.1.0
-        env:
-          VGAMEPAD_SKIP_VIGEMBUS_INSTALL: "true"
+          python-version: "3.12"
 
       - name: Install dependencies
-        working-directory: pc-server
-        run: pip install -r requirements.txt
+        run: |
+          python -m pip install --upgrade pip setuptools wheel
+          pip install -r pc-server/requirements.txt pyinstaller
         env:
           VGAMEPAD_SKIP_VIGEMBUS_INSTALL: "true"
 
-      - name: Build EXE
+      - name: Build Windows executable
         working-directory: pc-server
-        run: pyinstaller --noconfirm kinetix-server.spec
+        run: pyinstaller kinetix-server.spec --noconfirm
 
-      - name: Upload EXE
+      - name: Zip Windows distribution
+        shell: pwsh
+        run: Compress-Archive -Path pc-server/dist/* -DestinationPath Kinetix-Windows.zip -Force
+
+      - name: Upload Windows ZIP artifact
         uses: actions/upload-artifact@v4
         with:
-          name: windows-exe
-          path: pc-server/dist/kinetix-server.exe
+          name: Kinetix-Windows
+          path: Kinetix-Windows.zip
 
-  # ── Create GitHub Release ──────────────────────────────────────────
-  release:
-    name: Create Release
+  publish-release:
+    name: Publish GitHub Release
     needs: [build-android, build-windows]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-
-      - name: Download Android APK
+      - name: Download build artifacts
         uses: actions/download-artifact@v4
         with:
-          name: android-apk
-          path: artifacts/android
+          path: release-assets
+          merge-multiple: true
 
-      - name: Download Windows EXE
-        uses: actions/download-artifact@v4
-        with:
-          name: windows-exe
-          path: artifacts/windows
-
-      - name: Rename artifacts
-        run: |
-          VERSION="${GITHUB_REF_NAME#v}"
-          mkdir -p release-assets
-          # Find and rename APK
-          find artifacts/android -name '*.apk' -exec cp {} "release-assets/kinetix-controller-${VERSION}.apk" \;
-          # Copy EXE
-          cp artifacts/windows/kinetix-server.exe "release-assets/kinetix-server-${VERSION}.exe"
-
-      - name: Create GitHub Release
-        uses: softprops/action-gh-release@v2
+      - name: Publish Release
+        uses: softprops/action-gh-release@v3
         with:
           generate_release_notes: true
           files: release-assets/*

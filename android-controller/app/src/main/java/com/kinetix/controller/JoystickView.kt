@@ -1,5 +1,6 @@
 package com.kinetix.controller.v2.ui.components
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.*
 import android.util.AttributeSet
@@ -22,13 +23,18 @@ class JoystickView @JvmOverloads constructor(
     private var hatX = 0f
     private var hatY = 0f
     private var activePointerId = -1
-    private val deadZone = 0.08f
+    private val deadZone = 0.06f
 
-    // Glassmorphism and Neon
-    private val basePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL; color = Color.parseColor("#121220") }
-    private val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 5f; color = Color.parseColor("#2C2C3E") }
+    private val basePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL; color = Color.parseColor("#111520")
+    }
+    private val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE; strokeWidth = 3f; color = Color.parseColor("#262D40")
+    }
     private val hatPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
-    private val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 8f; color = Color.parseColor("#E94560") }
+    private val hatRimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE; strokeWidth = 3f; color = Color.parseColor("#00E5FF")
+    }
 
     private var isAtEdge = false
 
@@ -36,58 +42,65 @@ class JoystickView @JvmOverloads constructor(
         super.onSizeChanged(w, h, oldW, oldH)
         centerX = w / 2f
         centerY = h / 2f
-        baseRadius = min(w, h) / 2f * 0.85f
-        hatRadius = baseRadius * 0.40f
+        baseRadius = min(w, h) / 2f * 0.90f
+        hatRadius = baseRadius * 0.42f
         hatX = centerX
         hatY = centerY
     }
 
     override fun onDraw(canvas: Canvas) {
-        // Base glass shadow
-        glowPaint.setShadowLayer(30f, 0f, 15f, Color.parseColor("#05050A"))
-        canvas.drawCircle(centerX, centerY, baseRadius, glowPaint)
-        glowPaint.clearShadowLayer()
-
         canvas.drawCircle(centerX, centerY, baseRadius, basePaint)
         canvas.drawCircle(centerX, centerY, baseRadius, strokePaint)
 
-        // Inner Rings
-        strokePaint.alpha = 50
-        canvas.drawCircle(centerX, centerY, baseRadius * 0.5f, strokePaint)
+        strokePaint.alpha = 80
+        canvas.drawCircle(centerX, centerY, baseRadius * 0.52f, strokePaint)
         strokePaint.alpha = 255
 
         val isActive = activePointerId != -1
         hatPaint.shader = RadialGradient(
-            hatX, hatY, hatRadius,
-            if (isActive) Color.parseColor("#E94560") else Color.parseColor("#2C2C3E"),
-            Color.parseColor("#0A0A1A"),
+            hatX - hatRadius * 0.25f, hatY - hatRadius * 0.25f, hatRadius * 1.4f,
+            if (isActive) Color.parseColor("#2C374F") else Color.parseColor("#22293B"),
+            Color.parseColor("#0D1018"),
             Shader.TileMode.CLAMP
         )
 
-        canvas.drawCircle(hatX, hatY, hatRadius, hatPaint)
         if (isActive) {
-            glowPaint.alpha = 150
-            canvas.drawCircle(hatX, hatY, hatRadius, glowPaint)
-            glowPaint.alpha = 255
+            hatRimPaint.setShadowLayer(20f, 0f, 0f, Color.parseColor("#00E5FF"))
+            hatRimPaint.color = Color.parseColor("#00E5FF")
+        } else {
+            hatRimPaint.clearShadowLayer()
+            hatRimPaint.color = Color.parseColor("#3B4660")
         }
+
+        canvas.drawCircle(hatX, hatY, hatRadius, hatPaint)
+        canvas.drawCircle(hatX, hatY, hatRadius, hatRimPaint)
+        hatRimPaint.clearShadowLayer()
+        hatPaint.shader = null
     }
 
+    @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(event: MotionEvent): Boolean {
         if (tag == "editor_mode") return false
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
+                parent?.requestDisallowInterceptTouchEvent(true)
                 activePointerId = event.getPointerId(0)
-                updateHat(event.x, event.y)
+                updateHat(event.getX(0), event.getY(0))
+                return true
+            }
+            MotionEvent.ACTION_POINTER_DOWN -> {
+                if (activePointerId == -1) {
+                    val idx = event.actionIndex
+                    activePointerId = event.getPointerId(idx)
+                    updateHat(event.getX(idx), event.getY(idx))
+                }
                 return true
             }
             MotionEvent.ACTION_MOVE -> {
-                val idx = event.findPointerIndex(activePointerId)
-                if (idx >= 0) updateHat(event.getX(idx), event.getY(idx))
-                return true
-            }
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                activePointerId = -1
-                resetHat()
+                if (activePointerId != -1) {
+                    val idx = event.findPointerIndex(activePointerId)
+                    if (idx >= 0) updateHat(event.getX(idx), event.getY(idx))
+                }
                 return true
             }
             MotionEvent.ACTION_POINTER_UP -> {
@@ -98,15 +111,20 @@ class JoystickView @JvmOverloads constructor(
                 }
                 return true
             }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                activePointerId = -1
+                resetHat()
+                return true
+            }
         }
-        return super.onTouchEvent(event)
+        return true
     }
 
     private fun updateHat(touchX: Float, touchY: Float) {
         var dx = touchX - centerX
         var dy = touchY - centerY
         val dist = sqrt(dx * dx + dy * dy)
-        val maxDist = baseRadius - hatRadius
+        val maxDist = (baseRadius - hatRadius).coerceAtLeast(1f)
 
         if (dist > maxDist) {
             dx = dx / dist * maxDist
@@ -133,6 +151,7 @@ class JoystickView @JvmOverloads constructor(
     }
 
     private fun resetHat() {
+        isAtEdge = false
         hatX = centerX
         hatY = centerY
         onPositionChanged?.invoke(0f, 0f)

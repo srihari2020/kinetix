@@ -15,11 +15,8 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 
-import com.kinetix.controller.v2.ServerDiscovery
-
 /**
- * Home Screen — DroidJoy style.
- * 4 neon circular buttons: Gamepad, Customize, Connect, Settings.
+ * Home Screen — Offline LAN / Mobile Hotspot pairing & launch hub.
  */
 class MainActivity : AppCompatActivity(), ServerDiscovery.DiscoveryListener {
 
@@ -48,7 +45,6 @@ class MainActivity : AppCompatActivity(), ServerDiscovery.DiscoveryListener {
         ipInput = findViewById(R.id.ip_input)
         portInput = findViewById(R.id.port_input)
 
-        // ── Neon Buttons ──
         setupNeonButton(findViewById(R.id.btn_gamepad)) {
             val prefs = getSharedPreferences("kinetix", MODE_PRIVATE)
             val ip = prefs.getString("last_ip", "")
@@ -69,21 +65,20 @@ class MainActivity : AppCompatActivity(), ServerDiscovery.DiscoveryListener {
             startActivity(Intent(this, SettingsActivity::class.java))
         }
 
-        // ── Connect Overlay ──
         findViewById<Button>(R.id.close_overlay_btn).setOnClickListener { hideConnectOverlay() }
         findViewById<Button>(R.id.connect_btn).setOnClickListener {
             val ip = ipInput.text.toString().trim()
             val portText = portInput.text.toString().trim()
             if (ip.isEmpty() || !isValidIp(ip)) {
-                Toast.makeText(this, "Valid IP required", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, "Valid IPv4 address required", Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
             }
             val portNum = portText.toIntOrNull() ?: 8765
-            testServerConnection(ip, portNum)
+            testServerConnection(ip, portNum, 5743)
         }
 
         adapter = ServerAdapter(servers) { server ->
-            testServerConnection(server.ip, server.wsPort)
+            testServerConnection(server.ip, server.wsPort, server.udpPort)
         }
         serverList.layoutManager = LinearLayoutManager(this)
         serverList.adapter = adapter
@@ -91,34 +86,33 @@ class MainActivity : AppCompatActivity(), ServerDiscovery.DiscoveryListener {
         val prefs = getSharedPreferences("kinetix", MODE_PRIVATE)
         ipInput.setText(prefs.getString("last_ip", ""))
         portInput.setText(prefs.getString("last_port", "8765"))
-        
+
         updateStatusText()
     }
-    
+
     private fun updateStatusText() {
         val prefs = getSharedPreferences("kinetix", MODE_PRIVATE)
         val ip = prefs.getString("last_ip", "")
         val statusText = findViewById<TextView>(R.id.status_text)
         if (ip.isNullOrEmpty()) {
-            statusText.text = "Tap Connect to find your PC • Customize to edit layout"
+            statusText.text = "Tap Connect to pair over LAN/Hotspot • Customize to edit layout"
             statusText.setTextColor(0xFF5A5A7E.toInt())
         } else {
-            statusText.text = "🟢 Connected to $ip • Tap Gamepad to play"
+            statusText.text = "Ready: $ip • Tap Gamepad to play"
             statusText.setTextColor(0xFF2ECC71.toInt())
         }
     }
 
-    // ── Navigation ──
-
     private fun openController() {
         val prefs = getSharedPreferences("kinetix", MODE_PRIVATE)
         val ip = prefs.getString("last_ip", "192.168.1.100") ?: "192.168.1.100"
-        val port = prefs.getString("last_port", "8765")?.toIntOrNull() ?: 8765
+        val wsPort = prefs.getString("last_port", "8765")?.toIntOrNull() ?: 8765
+        val udpPort = prefs.getInt("last_udp_port", 5743)
         val profile = ControllerProfile.getActive(this)
         startActivity(Intent(this, ControllerActivity::class.java).apply {
             putExtra("server_ip", ip)
-            putExtra("ws_port", port)
-            putExtra("udp_port", port + 978)
+            putExtra("ws_port", wsPort)
+            putExtra("udp_port", udpPort)
             putExtra("profile_name", profile.name)
         })
     }
@@ -126,8 +120,6 @@ class MainActivity : AppCompatActivity(), ServerDiscovery.DiscoveryListener {
     private fun openEditor() {
         startActivity(Intent(this, EditorActivity::class.java))
     }
-
-    // ── Neon button touch ──
 
     @SuppressLint("ClickableViewAccessibility")
     private fun setupNeonButton(view: View, onClick: () -> Unit) {
@@ -146,8 +138,6 @@ class MainActivity : AppCompatActivity(), ServerDiscovery.DiscoveryListener {
         }
     }
 
-    // ── Connect Overlay ──
-
     private fun showConnectOverlay() {
         connectOverlay.visibility = View.VISIBLE
         connectOverlay.alpha = 0f
@@ -162,54 +152,51 @@ class MainActivity : AppCompatActivity(), ServerDiscovery.DiscoveryListener {
         }.start()
     }
 
-    private fun saveLastConnection(ip: String, port: Int) {
+    private fun saveLastConnection(ip: String, wsPort: Int, udpPort: Int) {
         getSharedPreferences("kinetix", MODE_PRIVATE).edit()
             .putString("last_ip", ip)
-            .putString("last_port", port.toString())
+            .putString("last_port", wsPort.toString())
+            .putInt("last_udp_port", udpPort)
             .apply()
         updateStatusText()
     }
-    
-    private fun testServerConnection(ip: String, port: Int) {
+
+    private fun testServerConnection(ip: String, wsPort: Int, udpPort: Int) {
         scanStatus.text = "Connecting to $ip..."
         scanProgress.visibility = View.VISIBLE
-        
+
         testWsClient?.disconnect()
-        testWsClient = WebSocketClient("ws://$ip:$port", object : WebSocketClient.ConnectionListener {
+        testWsClient = WebSocketClient("ws://$ip:$wsPort", object : WebSocketClient.ConnectionListener {
             override fun onConnected() {
                 handler.post {
-                    saveLastConnection(ip, port)
-                    hideConnectOverlay()
-                    Toast.makeText(this@MainActivity, "Connected to $ip successfully!", Toast.LENGTH_SHORT).show()
                     testWsClient?.disconnect()
                     testWsClient = null
+                    saveLastConnection(ip, wsPort, udpPort)
+                    hideConnectOverlay()
+                    Toast.makeText(this@MainActivity, "Paired with $ip", Toast.LENGTH_SHORT).show()
                 }
             }
 
-            override fun onDisconnected(reason: String) {
-                // Ignore, handled by error mostly
-            }
+            override fun onDisconnected(reason: String) {}
 
             override fun onError(error: String) {
                 handler.post {
+                    testWsClient?.disconnect()
+                    testWsClient = null
                     scanStatus.text = "Failed to connect to $ip"
                     scanProgress.visibility = View.GONE
                     Toast.makeText(this@MainActivity, "Connection failed: $error", Toast.LENGTH_SHORT).show()
-                    testWsClient?.disconnect()
-                    testWsClient = null
                 }
             }
         })
         testWsClient?.connect()
     }
 
-    // ── Discovery ──
-
     private fun startDiscovery() {
         servers.clear()
         adapter.notifyDataSetChanged()
         scanProgress.visibility = View.VISIBLE
-        scanStatus.text = "Scanning for servers…"
+        scanStatus.text = "Scanning offline LAN / Hotspot…"
         discovery = ServerDiscovery(this, this)
         discovery?.startScan()
     }
@@ -229,12 +216,14 @@ class MainActivity : AppCompatActivity(), ServerDiscovery.DiscoveryListener {
             }
         }
     }
+
     override fun onDiscoveryFinished() {
         handler.post {
             scanProgress.visibility = View.GONE
-            scanStatus.text = if (servers.isEmpty()) "No servers found." else "${servers.size} server(s) found"
+            scanStatus.text = if (servers.isEmpty()) "No servers found. Enter PC IPv4 below." else "${servers.size} server(s) found"
         }
     }
+
     override fun onDiscoveryError(error: String) {
         handler.post {
             scanProgress.visibility = View.GONE
@@ -248,11 +237,9 @@ class MainActivity : AppCompatActivity(), ServerDiscovery.DiscoveryListener {
         testWsClient?.disconnect()
     }
 
-    // ── Adapter ──
-
     private class ServerAdapter(
-        private val items: List<com.kinetix.controller.v2.ServerDiscovery.ServerInfo>,
-        private val onClick: (com.kinetix.controller.v2.ServerDiscovery.ServerInfo) -> Unit
+        private val items: List<ServerDiscovery.ServerInfo>,
+        private val onClick: (ServerDiscovery.ServerInfo) -> Unit
     ) : RecyclerView.Adapter<ServerAdapter.VH>() {
         class VH(view: View) : RecyclerView.ViewHolder(view) {
             val name: TextView = view.findViewById(android.R.id.text1)
@@ -267,7 +254,7 @@ class MainActivity : AppCompatActivity(), ServerDiscovery.DiscoveryListener {
             val server = items[position]
             holder.name.text = server.displayName
             holder.name.setTextColor(0xFFFFFFFF.toInt())
-            holder.detail.text = "ws://${server.ip}:${server.wsPort}"
+            holder.detail.text = "UDP ${server.udpPort} • WS ${server.wsPort}"
             holder.detail.setTextColor(0xFF7A7A9E.toInt())
             holder.itemView.setOnClickListener { onClick(server) }
         }

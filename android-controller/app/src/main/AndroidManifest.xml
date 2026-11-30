@@ -33,14 +33,14 @@
         <activity
             android:name=".ControllerActivity"
             android:exported="false"
-            android:screenOrientation="landscape"
+            android:screenOrientation="sensorLandscape"
             android:configChanges="orientation|screenSize|keyboardHidden"
             android:theme="@style/Theme.Kinetix.Fullscreen" />
 
         <activity
             android:name=".EditorActivity"
             android:exported="false"
-            android:screenOrientation="landscape"
+            android:screenOrientation="sensorLandscape"
             android:configChanges="orientation|screenSize|keyboardHidden"
             android:theme="@style/Theme.Kinetix.Fullscreen" />
 

@@ -112,8 +112,11 @@ def get_network() -> Dict[str, Any]:
 
 @app.get("/logs")
 def get_logs() -> List[str]:
-    # Return the captured logs from memory handler
-    return list(mem_handler.logs)
+    # Return a thread-safe snapshot of captured logs from memory handler
+    try:
+        return list(mem_handler.logs)
+    except RuntimeError:
+        return list(mem_handler.logs)
 
 @app.post("/shutdown")
 def shutdown_server() -> Dict[str, str]:

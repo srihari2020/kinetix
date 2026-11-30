@@ -11,12 +11,8 @@ android {
         applicationId = "com.kinetix.controller.v2"
         minSdk = 23
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0.0"
-
-        ndk {
-            abiFilters.addAll(listOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64"))
-        }
+        versionCode = 2
+        versionName = "2.1.0"
     }
 
     lint {
@@ -24,7 +20,6 @@ android {
         checkReleaseBuilds = false
     }
 
-    // 🔥 FIX: Java 17 compatibility
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -32,13 +27,6 @@ android {
 
     kotlinOptions {
         jvmTarget = "17"
-    }
-
-    // 🔥 FIX: Important for native libs (WebRTC, etc.)
-    packaging {
-        jniLibs {
-            useLegacyPackaging = true
-        }
     }
 
     signingConfigs {
@@ -55,11 +43,8 @@ android {
     buildTypes {
         release {
             signingConfig = signingConfigs.getByName("release")
-
             isDebuggable = false
             isJniDebuggable = false
-
-            // 🔥 IMPORTANT (DON’T ENABLE MINIFY)
             isMinifyEnabled = false
             isShrinkResources = false
 
@@ -76,7 +61,6 @@ android {
 }
 
 dependencies {
-
     // Android Core
     implementation("androidx.core:core-ktx:1.12.0")
     implementation("androidx.appcompat:appcompat:1.6.1")
@@ -84,18 +68,13 @@ dependencies {
     implementation("androidx.constraintlayout:constraintlayout:2.1.4")
     implementation("androidx.recyclerview:recyclerview:1.3.2")
 
-    // 🔥 WebSocket (VERY IMPORTANT)
+    // WebSocket (lightweight LAN pairing channel)
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
 
-    // JSON
+    // JSON (profile & pairing payload)
     implementation("com.google.code.gson:gson:2.10.1")
 
-    // 🔥 WebRTC (heavy lib → increases APK size properly)
-    implementation("io.getstream:stream-webrtc-android:1.1.1")
-
-    // Coroutines
+    // Coroutines & Lifecycle
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3")
-
-    // Lifecycle
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.7.0")
 }

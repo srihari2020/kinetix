@@ -3,86 +3,361 @@
     android:id="@+id/root_container"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#05050A">
+    android:background="#090B10"
+    android:splitMotionEvents="true">
 
-    <!-- D-Pad (left, above left joystick) -->
-    <com.kinetix.controller.v2.ui.components.DPadGroup
-        android:id="@+id/dpad_view"
-        android:layout_width="150dp"
-        android:layout_height="150dp"
-        android:layout_gravity="start|top"
-        android:layout_marginStart="30dp"
-        android:layout_marginTop="30dp" />
+    <!-- Minimal Non-Intrusive Top HUD Bar -->
+    <LinearLayout
+        android:id="@+id/hud_bar"
+        android:layout_width="wrap_content"
+        android:layout_height="34dp"
+        android:layout_gravity="top|center_horizontal"
+        android:layout_marginTop="8dp"
+        android:background="@drawable/bg_hud_pill"
+        android:elevation="6dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="12dp"
+        android:paddingEnd="8dp">
 
-    <!-- Left Joystick (bottom-left) -->
-    <com.kinetix.controller.v2.ui.components.JoystickView
-        android:id="@+id/left_joystick"
-        android:layout_width="150dp"
-        android:layout_height="150dp"
-        android:layout_gravity="start|bottom"
-        android:layout_marginStart="50dp"
-        android:layout_marginBottom="20dp" />
+        <View
+            android:id="@+id/hud_status_dot"
+            android:layout_width="8dp"
+            android:layout_height="8dp"
+            android:background="@drawable/bg_neon_circle"
+            android:backgroundTint="#F39C12" />
 
-    <!-- ABXY (top-right) -->
-    <com.kinetix.controller.v2.ui.components.ABXYGroup
-        android:id="@+id/action_buttons"
-        android:layout_width="170dp"
-        android:layout_height="170dp"
-        android:layout_gravity="end|top"
-        android:layout_marginEnd="30dp"
-        android:layout_marginTop="30dp" />
+        <TextView
+            android:id="@+id/hud_status_text"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="6dp"
+            android:text="LAN • P1"
+            android:textColor="#E6EAF2"
+            android:textSize="11sp"
+            android:textStyle="bold" />
 
-    <!-- Right Joystick (bottom-right) -->
-    <com.kinetix.controller.v2.ui.components.JoystickView
-        android:id="@+id/right_joystick"
-        android:layout_width="150dp"
-        android:layout_height="150dp"
-        android:layout_gravity="end|bottom"
-        android:layout_marginEnd="50dp"
-        android:layout_marginBottom="20dp" />
+        <View
+            android:layout_width="1dp"
+            android:layout_height="14dp"
+            android:layout_marginStart="10dp"
+            android:layout_marginEnd="10dp"
+            android:background="#2A3248" />
 
-    <!-- Trigger LT (top far-left) -->
+        <TextView
+            android:id="@+id/hud_latency_text"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="-- ms"
+            android:textColor="#00E5FF"
+            android:textSize="11sp"
+            android:textStyle="bold" />
+
+        <View
+            android:layout_width="1dp"
+            android:layout_height="14dp"
+            android:layout_marginStart="10dp"
+            android:layout_marginEnd="10dp"
+            android:background="#2A3248" />
+
+        <TextView
+            android:id="@+id/hud_rate_text"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="240 Hz"
+            android:textColor="#2ECC71"
+            android:textSize="11sp"
+            android:textStyle="bold" />
+
+        <ImageButton
+            android:id="@+id/hud_settings_btn"
+            android:layout_width="28dp"
+            android:layout_height="28dp"
+            android:layout_marginStart="8dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Quick Settings"
+            android:padding="4dp"
+            android:src="@drawable/ic_settings_gear" />
+    </LinearLayout>
+
+    <!-- Left Shoulder Controls (LT & LB) -->
     <com.kinetix.controller.v2.ui.components.TriggerView
         android:id="@+id/trigger_lt"
-        android:layout_width="45dp"
-        android:layout_height="110dp"
+        android:layout_width="76dp"
+        android:layout_height="46dp"
         android:layout_gravity="top|start"
-        android:layout_marginStart="5dp"
-        android:layout_marginTop="5dp" />
+        android:layout_marginStart="18dp"
+        android:layout_marginTop="10dp" />
 
-    <!-- Trigger RT (top far-right) -->
-    <com.kinetix.controller.v2.ui.components.TriggerView
-        android:id="@+id/trigger_rt"
-        android:layout_width="45dp"
-        android:layout_height="110dp"
-        android:layout_gravity="top|end"
-        android:layout_marginEnd="5dp"
-        android:layout_marginTop="5dp" />
-
-    <!-- Bumper LB -->
     <com.kinetix.controller.v2.ui.components.BumperView
         android:id="@+id/bumper_lb"
-        android:layout_width="100dp"
-        android:layout_height="48dp"
+        android:layout_width="84dp"
+        android:layout_height="40dp"
         android:layout_gravity="top|start"
-        android:layout_marginStart="55dp"
-        android:layout_marginTop="5dp" />
+        android:layout_marginStart="102dp"
+        android:layout_marginTop="12dp" />
 
-    <!-- Bumper RB -->
+    <!-- Right Shoulder Controls (RT & RB) -->
+    <com.kinetix.controller.v2.ui.components.TriggerView
+        android:id="@+id/trigger_rt"
+        android:layout_width="76dp"
+        android:layout_height="46dp"
+        android:layout_gravity="top|end"
+        android:layout_marginEnd="18dp"
+        android:layout_marginTop="10dp" />
+
     <com.kinetix.controller.v2.ui.components.BumperView
         android:id="@+id/bumper_rb"
-        android:layout_width="100dp"
-        android:layout_height="48dp"
+        android:layout_width="84dp"
+        android:layout_height="40dp"
         android:layout_gravity="top|end"
-        android:layout_marginEnd="55dp"
-        android:layout_marginTop="5dp" />
+        android:layout_marginEnd="102dp"
+        android:layout_marginTop="12dp" />
 
-    <!-- Center Buttons (Start / Select) -->
+    <!-- Left Thumb Zone: D-Pad (upper-left) & Left Analog Stick (lower-inner-left) -->
+    <com.kinetix.controller.v2.ui.components.DPadGroup
+        android:id="@+id/dpad_view"
+        android:layout_width="148dp"
+        android:layout_height="148dp"
+        android:layout_gravity="start|top"
+        android:layout_marginStart="20dp"
+        android:layout_marginTop="68dp" />
+
+    <com.kinetix.controller.v2.ui.components.JoystickView
+        android:id="@+id/left_joystick"
+        android:layout_width="138dp"
+        android:layout_height="138dp"
+        android:layout_gravity="start|bottom"
+        android:layout_marginStart="148dp"
+        android:layout_marginBottom="16dp" />
+
+    <!-- Right Thumb Zone: ABXY (upper-right) & Right Analog Stick (lower-inner-right) -->
+    <com.kinetix.controller.v2.ui.components.ABXYGroup
+        android:id="@+id/action_buttons"
+        android:layout_width="154dp"
+        android:layout_height="154dp"
+        android:layout_gravity="end|top"
+        android:layout_marginEnd="20dp"
+        android:layout_marginTop="66dp" />
+
+    <com.kinetix.controller.v2.ui.components.JoystickView
+        android:id="@+id/right_joystick"
+        android:layout_width="138dp"
+        android:layout_height="138dp"
+        android:layout_gravity="end|bottom"
+        android:layout_marginEnd="148dp"
+        android:layout_marginBottom="16dp" />
+
+    <!-- Center Buttons (View / Menu) -->
     <com.kinetix.controller.v2.ui.components.CenterButtonsView
         android:id="@+id/center_buttons"
-        android:layout_width="150dp"
-        android:layout_height="50dp"
+        android:layout_width="132dp"
+        android:layout_height="42dp"
         android:layout_gravity="center_horizontal|bottom"
-        android:layout_marginBottom="8dp" />
+        android:layout_marginBottom="12dp" />
+
+    <!-- Quick Settings Overlay (Hidden by default) -->
+    <FrameLayout
+        android:id="@+id/quick_settings_overlay"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="#CC05070B"
+        android:clickable="true"
+        android:elevation="20dp"
+        android:focusable="true"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:layout_width="360dp"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:background="@drawable/bg_dialog_rounded"
+            android:orientation="vertical"
+            android:padding="18dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:layout_marginBottom="12dp">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="Controller Quick Settings"
+                    android:textColor="#FFFFFF"
+                    android:textSize="16sp"
+                    android:textStyle="bold" />
+
+                <Button
+                    android:id="@+id/qs_close_btn"
+                    android:layout_width="wrap_content"
+                    android:layout_height="34dp"
+                    android:backgroundTint="#262D40"
+                    android:minHeight="0dp"
+                    android:paddingStart="12dp"
+                    android:paddingEnd="12dp"
+                    android:text="DONE"
+                    android:textColor="#FFFFFF"
+                    android:textSize="11sp" />
+            </LinearLayout>
+
+            <!-- IP Entry -->
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Server IPv4 (Offline LAN / Hotspot)"
+                android:textColor="#8E98B3"
+                android:textSize="11sp" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:layout_marginBottom="12dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <EditText
+                    android:id="@+id/qs_ip_input"
+                    android:layout_width="0dp"
+                    android:layout_height="40dp"
+                    android:layout_weight="1"
+                    android:backgroundTint="#00E5FF"
+                    android:hint="192.168.x.x"
+                    android:inputType="text"
+                    android:textColor="#FFFFFF"
+                    android:textColorHint="#5A637A"
+                    android:textSize="13sp" />
+
+                <Button
+                    android:id="@+id/qs_reconnect_btn"
+                    android:layout_width="wrap_content"
+                    android:layout_height="36dp"
+                    android:layout_marginStart="8dp"
+                    android:backgroundTint="#00E5FF"
+                    android:minHeight="0dp"
+                    android:text="APPLY"
+                    android:textColor="#090B10"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <!-- Vibration Strength Slider -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/qs_vib_label"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="Vibration Strength: 100%"
+                    android:textColor="#8E98B3"
+                    android:textSize="11sp" />
+
+                <androidx.appcompat.widget.SwitchCompat
+                    android:id="@+id/qs_vib_switch"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:checked="true" />
+            </LinearLayout>
+
+            <SeekBar
+                android:id="@+id/qs_vib_seekbar"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="12dp"
+                android:max="100"
+                android:progress="100"
+                android:progressTint="#E94560"
+                android:thumbTint="#E94560" />
+
+            <!-- Polling Rate Selector (60 / 120 / 240 Hz) -->
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="6dp"
+                android:text="Polling Rate"
+                android:textColor="#8E98B3"
+                android:textSize="11sp" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="12dp"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/qs_rate_60"
+                    android:layout_width="0dp"
+                    android:layout_height="36dp"
+                    android:layout_weight="1"
+                    android:layout_marginEnd="6dp"
+                    android:backgroundTint="#1E2434"
+                    android:minHeight="0dp"
+                    android:text="60 Hz"
+                    android:textColor="#FFFFFF"
+                    android:textSize="12sp" />
+
+                <Button
+                    android:id="@+id/qs_rate_120"
+                    android:layout_width="0dp"
+                    android:layout_height="36dp"
+                    android:layout_weight="1"
+                    android:layout_marginEnd="6dp"
+                    android:backgroundTint="#1E2434"
+                    android:minHeight="0dp"
+                    android:text="120 Hz"
+                    android:textColor="#FFFFFF"
+                    android:textSize="12sp" />
+
+                <Button
+                    android:id="@+id/qs_rate_240"
+                    android:layout_width="0dp"
+                    android:layout_height="36dp"
+                    android:layout_weight="1"
+                    android:backgroundTint="#E94560"
+                    android:minHeight="0dp"
+                    android:text="240 Hz"
+                    android:textColor="#FFFFFF"
+                    android:textSize="12sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/qs_edit_layout_btn"
+                    android:layout_width="0dp"
+                    android:layout_height="38dp"
+                    android:layout_weight="1"
+                    android:layout_marginEnd="6dp"
+                    android:backgroundTint="#262D40"
+                    android:minHeight="0dp"
+                    android:text="EDIT LAYOUT"
+                    android:textColor="#FFFFFF"
+                    android:textSize="11sp" />
+
+                <Button
+                    android:id="@+id/qs_disconnect_btn"
+                    android:layout_width="0dp"
+                    android:layout_height="38dp"
+                    android:layout_weight="1"
+                    android:backgroundTint="#7F1D2C"
+                    android:minHeight="0dp"
+                    android:text="DISCONNECT"
+                    android:textColor="#FFFFFF"
+                    android:textSize="11sp" />
+            </LinearLayout>
+        </LinearLayout>
+    </FrameLayout>
 
 </FrameLayout>

@@ -3,27 +3,21 @@ package com.kinetix.controller.v2.system
 import com.kinetix.controller.v2.ControllerState
 import com.kinetix.controller.v2.UdpInputSender
 import com.kinetix.controller.v2.WebSocketClient
-import com.kinetix.controller.v2.WebRtcClient
 
+/**
+ * Dispatches controller state to the primary binary UDP transport (or WS fallback).
+ */
 class InputSender(
     private val udpSender: UdpInputSender?,
-    private val wsClient: WebSocketClient?,
-    private val webRtcClient: WebRtcClient?
+    private val wsClient: WebSocketClient?
 ) {
-    fun send(state: ControllerState) {
-        // Broadcast input state robustly across active transports
-        
-        udpSender?.let {
-            it.currentState = state
-            if (webRtcClient != null && webRtcClient.isConnected) {
-                // Send fast binary data via WebRTC Datachannel
-                val packet = it.packState(state)
-                webRtcClient.send(packet)
-            }
+    fun send(state: ControllerState, immediate: Boolean = true) {
+        val udp = udpSender
+        if (udp != null) {
+            udp.updateState(state, immediate = immediate)
+            return
         }
-
-        // Fallback or secondary reporting via WS if UDP is not active
-        if (udpSender == null && wsClient?.isConnected == true) {
+        if (wsClient?.isConnected == true) {
             wsClient.sendState(state)
         }
     }

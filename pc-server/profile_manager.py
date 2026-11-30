@@ -6,7 +6,9 @@ from logger import get_logger
 
 log = get_logger("profiles")
 
-DEFAULT_PROFILES_FILE = "profiles.json"
+DEFAULT_PROFILES_FILE = os.path.join(
+    os.path.dirname(os.path.abspath(__file__)), "profiles.json"
+)
 
 class ProfileManager:
     def __init__(self, profiles_file: str = DEFAULT_PROFILES_FILE):

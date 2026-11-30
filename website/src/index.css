@@ -267,3 +267,66 @@ nav {
     display: none;
   }
 }
+
+.version-pill {
+  display: inline-block;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  padding: 0.2rem 0.65rem;
+  border-radius: 999px;
+  background: rgba(255, 42, 95, 0.16);
+  border: 1px solid rgba(255, 42, 95, 0.45);
+  color: #ff6b91;
+  -webkit-text-fill-color: #ff6b91;
+  vertical-align: middle;
+}
+
+.release-tag {
+  display: inline-block;
+  margin-bottom: 1rem;
+  padding: 0.35rem 0.9rem;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #e6eaf2;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--glass-border);
+}
+
+.changelog-card {
+  max-width: 820px;
+  margin: 0 auto;
+}
+
+.changelog-header {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  margin-bottom: 1.5rem;
+  flex-wrap: wrap;
+}
+
+.changelog-subtitle {
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.changelog-list {
+  list-style: none;
+  display: grid;
+  gap: 1rem;
+}
+
+.changelog-list li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  color: rgba(255, 255, 255, 0.86);
+}
+
+.changelog-icon {
+  color: var(--accent-neon);
+  margin-top: 0.25rem;
+  flex-shrink: 0;
+}

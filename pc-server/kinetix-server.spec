@@ -21,6 +21,13 @@ a = Analysis(
     binaries=vgamepad_binaries,
     datas=[
         ("controller_mapper.py", "."),
+        ("device_manager.py", "."),
+        ("discovery.py", "."),
+        ("logger.py", "."),
+        ("plugin_manager.py", "."),
+        ("profile_manager.py", "."),
+        ("game_detector.py", "."),
+        ("api_server.py", "."),
         ("tray_icon.py", "."),
     ] + vgamepad_datas,
     hiddenimports=[
